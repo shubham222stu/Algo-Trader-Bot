@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: trade
+    description: Binance Futures Testnet trading operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,53 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /trade/order:
+    post:
+      operationId: placeOrder
+      tags: [trade]
+      summary: Place an order on Binance Futures Testnet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInput"
+      responses:
+        "200":
+          description: Order placed successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderResult"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "502":
+          description: Binance API error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /trade/history:
+    get:
+      operationId: getOrderHistory
+      tags: [trade]
+      summary: Get past orders placed in this session
+      responses:
+        "200":
+          description: List of past orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderRecord"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +83,107 @@ components:
       required:
         - status
 
+    OrderInput:
+      type: object
+      required:
+        - symbol
+        - side
+        - orderType
+        - quantity
+        - apiKey
+        - apiSecret
+      properties:
+        symbol:
+          type: string
+          description: Trading pair symbol (e.g. BTCUSDT)
+        side:
+          type: string
+          enum: [BUY, SELL]
+        orderType:
+          type: string
+          enum: [MARKET, LIMIT, STOP_LIMIT]
+        quantity:
+          type: string
+          description: Order quantity
+        price:
+          type: ["string", "null"]
+          description: Limit price (required for LIMIT and STOP_LIMIT)
+        stopPrice:
+          type: ["string", "null"]
+          description: Stop price (required for STOP_LIMIT)
+        apiKey:
+          type: string
+          description: Binance API key
+        apiSecret:
+          type: string
+          description: Binance API secret
+
+    OrderResult:
+      type: object
+      required:
+        - orderId
+        - symbol
+        - side
+        - type
+        - status
+      properties:
+        orderId:
+          type: ["integer", "null"]
+        symbol:
+          type: string
+        side:
+          type: string
+        type:
+          type: string
+        origQty:
+          type: ["string", "null"]
+        executedQty:
+          type: ["string", "null"]
+        avgPrice:
+          type: ["string", "null"]
+        price:
+          type: ["string", "null"]
+        stopPrice:
+          type: ["string", "null"]
+        status:
+          type: string
+        timeInForce:
+          type: ["string", "null"]
+        updateTime:
+          type: ["integer", "null"]
+
+    OrderRecord:
+      type: object
+      required:
+        - id
+        - placedAt
+        - request
+        - result
+      properties:
+        id:
+          type: string
+        placedAt:
+          type: string
+          description: ISO timestamp when the order was placed
+        request:
+          type: object
+          properties:
+            symbol: { type: string }
+            side: { type: string }
+            orderType: { type: string }
+            quantity: { type: string }
+            price: { type: ["string", "null"] }
+            stopPrice: { type: ["string", "null"] }
+          required: [symbol, side, orderType, quantity]
+        result:
+          $ref: "#/components/schemas/OrderResult"
+
+    ApiError:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+        code:
+          type: ["integer", "null"]
